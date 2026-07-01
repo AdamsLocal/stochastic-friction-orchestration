@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "stochastic-friction-orchestration"
+version = "0.1.0"
+description = "A bounded-topology multi-agent framework that fights LLM sycophancy and local-minima traps with a stochastic (2d6) constraint oracle."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "AdamsLocal" }]
+keywords = [
+    "llm",
+    "agents",
+    "multi-agent",
+    "langgraph",
+    "ollama",
+    "orchestration",
+    "sycophancy",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "langgraph>=0.2.0",
+    "langchain-core>=0.3.0",
+    "langchain-ollama>=0.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.5.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/AdamsLocal/stochastic-friction-orchestration"
+Repository = "https://github.com/AdamsLocal/stochastic-friction-orchestration"
+Issues = "https://github.com/AdamsLocal/stochastic-friction-orchestration/issues"
+Changelog = "https://github.com/AdamsLocal/stochastic-friction-orchestration/blob/main/CHANGELOG.md"
+
+[project.scripts]
+sfo = "sfo.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sfo"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+# pycodestyle (E), pyflakes (F), isort (I), pyupgrade (UP), bugbear (B).
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "-ra"
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["sfo"]
+omit = ["sfo/cli.py"]

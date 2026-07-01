@@ -34,6 +34,7 @@ iterations -- O(1) per turn -- instead of growing O(N) or O(N^2) per turn
 the way it would in a fully connected mesh where every agent re-reads
 everyone else's history every round.
 """
+
 from langgraph.graph import END, START, StateGraph
 
 from .agents import builder_node, oracle_node, risk_assessor_node

@@ -1,0 +1,37 @@
+name: Feature request
+description: Suggest an idea or enhancement for SFO.
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
+      description: What problem are you trying to solve? What's the use case?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior or API you'd like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which area does this touch?
+      options:
+        - Oracle (2d6 constraint engine)
+        - Graph topology / routing
+        - Agents (Builder / Risk Assessor)
+        - CLI / DX
+        - Docs
+        - Other
+    validations:
+      required: true

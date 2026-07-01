@@ -7,11 +7,11 @@ constraint. The constraint is injected into Agent 2's (The Risk Assessor)
 system prompt, forcing that turn's critique posture to come from chance
 rather than from the model's own (often sycophantic) judgment.
 """
-import random
-from typing import Tuple
 
-WCGW = "WCGW"   # What Could Go Wrong
-WCGR = "WCGR"   # What Could Go Right
+import random
+
+WCGW = "WCGW"  # What Could Go Wrong
+WCGR = "WCGR"  # What Could Go Right
 FRICTION = "FRICTION"
 NEUTRAL = "NEUTRAL"
 
@@ -89,14 +89,14 @@ ORACLE_TABLE = {
 }
 
 
-def roll_2d6() -> Tuple[int, int, int]:
+def roll_2d6() -> tuple[int, int, int]:
     """Roll two six-sided dice and return (die1, die2, total)."""
     die1 = random.randint(1, 6)
     die2 = random.randint(1, 6)
     return die1, die2, die1 + die2
 
 
-def get_oracle_directive(total: int) -> Tuple[str, str]:
+def get_oracle_directive(total: int) -> tuple[str, str]:
     """Map a 2d6 total (2-12) to (category, directive_text)."""
     if total not in ORACLE_TABLE:
         raise ValueError(f"2d6 total must be in 2-12, got {total}")

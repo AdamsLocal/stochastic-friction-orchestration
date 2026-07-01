@@ -9,6 +9,7 @@ its critique posture is never chosen by the model itself.
 Both agents run against a local Ollama model to keep task context off
 third-party inference servers.
 """
+
 import os
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -71,9 +72,7 @@ def builder_node(state: SFOState) -> dict:
     output = llm.invoke(messages).content
 
     history = state.get("history", [])
-    history.append(
-        {"role": "builder", "iteration": state.get("iteration", 0), "content": output}
-    )
+    history.append({"role": "builder", "iteration": state.get("iteration", 0), "content": output})
     return {"builder_output": output, "history": history}
 
 
