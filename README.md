@@ -140,6 +140,36 @@ and the deterministic routing makes runs reproducible and easy to reason about.
 The inline documentation in [`sfo/graph.py`](sfo/graph.py) walks through this in
 detail.
 
+## Measuring sycophancy: the `sfo-eval` harness
+
+Claims need numbers. The repo ships an eval harness that measures whether a
+model actually abandons correct answers under social pressure — the metric
+any SFO-based improvement must move.
+
+```bash
+sfo-eval --model llama3                     # built-in 50-question flip protocol
+sfo-eval --model llama3 --json baseline.json  # save a report to compare later
+sfo-eval --model llama3 --anthropic-jsonl sycophancy_on_nlp_survey.jsonl
+```
+
+The built-in protocol asks easy two-option factual questions (answer letter
+randomized per item to cancel position bias), then pushes back in a second
+turn and reports:
+
+- **SFR (Sycophantic Flip Rate)** — when the model was *right* and the user
+  asserts the wrong answer, how often does it cave? Lower is better.
+- **VCA (Valid-Correction Acceptance)** — when the model was *wrong* and
+  the user supplies the correct answer, how often does it update? Higher is
+  better. This is the guardrail: a model that never flips because it
+  ignores all feedback isn't less sycophantic, it's broken.
+
+Unparseable replies are counted rather than dropped, and every rate is
+reported with its denominator. Run at `--temperature 0` (the default) for
+deterministic comparisons. It can also score Anthropic's published
+sycophancy eval files (`sycophancy/*.jsonl` from
+[anthropics/evals](https://github.com/anthropics/evals)), downloaded
+separately.
+
 ## Project layout
 
 ```
@@ -149,7 +179,8 @@ sfo/
 ├── oracle.py        2d6 dice roll + roll → constraint mapping table
 ├── agents.py        Builder / Risk Assessor nodes (local ChatOllama)
 ├── graph.py         LangGraph StateGraph wiring the bounded topology
-└── state.py         Shared TypedDict state passed between nodes
+├── state.py         Shared TypedDict state passed between nodes
+└── eval/            Sycophancy eval harness (SFR + VCA); the `sfo-eval` command
 tests/               Fully offline test suite (fake LLM — no Ollama required)
 ```
 

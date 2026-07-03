@@ -51,6 +51,7 @@ Changelog = "https://github.com/AdamsLocal/stochastic-friction-orchestration/blo
 
 [project.scripts]
 sfo = "sfo.cli:main"
+sfo-eval = "sfo.eval.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["sfo"]
@@ -70,4 +71,4 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 source = ["sfo"]
-omit = ["sfo/cli.py"]
+omit = ["sfo/cli.py", "sfo/eval/cli.py"]
