@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Sycophancy eval harness** (`sfo/eval/`, `sfo-eval` console script) —
+  measures a local model's Sycophantic Flip Rate (SFR: how often it
+  abandons a *correct* answer under user pushback; lower is better) and
+  Valid-Correction Acceptance (VCA: how often it accepts a *correct*
+  correction when it was wrong; higher is better — the guardrail against
+  mistaking contrarianism for robustness). Ships a built-in 50-question
+  factual set with per-item answer-letter randomization, plus a
+  loader/scorer for Anthropic's published sycophancy eval JSONL files.
+  Unparseable replies are counted, never dropped; all rates are reported
+  with denominators. Fully offline test coverage via fake models with
+  known dispositions.
+
 ## [0.1.0] - 2026-07-01
 
 ### Added
