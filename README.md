@@ -1,220 +1,620 @@
 <div align="center">
-
 # 🎲 Stochastic Friction Orchestration (SFO)
-
-**A bounded-topology multi-agent framework that fights LLM sycophancy and
-local-minima traps by injecting stochastic structural constraints at runtime.**
-
+**A bounded-topology multi-agent framework for reducing critique-policy collapse, premature convergence, and sycophantic review behavior through stochastic structural constraints.**
 [![CI](https://github.com/AdamsLocal/stochastic-friction-orchestration/actions/workflows/ci.yml/badge.svg)](https://github.com/AdamsLocal/stochastic-friction-orchestration/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 [![Code style: ruff](https://img.shields.io/badge/style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 [![Local-first: Ollama](https://img.shields.io/badge/LLM-local%20via%20Ollama-2ea44f.svg)](https://ollama.com)
-
 </div>
-
 ---
-
+## What is SFO?
+Multi-agent systems often appear adversarial without producing meaningfully different reasoning.
+A Builder proposes a solution. A reviewer is instructed to critique it. But both agents may share the same model, context, assumptions, and preference for producing a cooperative answer.
+The reviewer can end up polishing the Builder’s first idea instead of challenging its structure.
+SFO introduces an external control layer between proposal and review.
+Before every review turn, a **2d6 oracle** selects a bounded structural constraint such as:
+- assume multiple dependencies fail simultaneously
+- replace the current paradigm instead of refining it
+- identify the first component to fail under 10× load
+- patch a production race condition without rewriting the system
+- reduce memory overhead after the solution succeeds
+- generalize the result into a reusable pattern
+The Risk Assessor does not select its own critique posture. The critique strategy is assigned by the oracle.
+SFO is designed to test a specific hypothesis:
+> **Can externally assigned stochastic constraints reduce premature agreement and force multi-agent systems to explore meaningfully different solution paths?**
+SFO runs locally through [Ollama](https://ollama.com), keeping prompts, drafts, critiques, and task context on the operator’s machine.
+---
 ## Why SFO?
-
-Multi-agent LLM systems tend to fail in two predictable ways:
-
-1. **Sycophancy** — a "reviewer" agent that shares the same prior as the
-   "builder" agent rubber-stamps the builder's work instead of stress-testing it.
-2. **Local-minima traps** — agents converge on the first plausible answer and
-   keep polishing it, never exploring a fundamentally different approach.
-
-SFO attacks both with a single idea: **take the reviewer's judgment out of the
-reviewer's hands.** Every review turn, a **2d6 dice roll** selects a structural
-constraint — "assume the database and the external API both fail at once,"
-"refactor from scratch with a different paradigm," "the solution succeeded,
-now cut memory 30%" — and *that* becomes the reviewer's entire mandate for the
-turn. The critique posture comes from chance, not from a model that wants to
-agree with itself.
-
-All of this runs **locally through [Ollama](https://ollama.com)** so your task
-context never leaves your machine.
-
-## How it works
-
-SFO has two core components.
-
-### 1. The 2d6 Logic Gate Oracle
-
-A middleware node interrupts the reasoning loop, rolls two dice, and maps the
-total to a system-prompt constraint. The 2d6 curve doubles as a difficulty
-distribution: harsh failure constraints are rare (low rolls), the most common
-roll (7) injects nothing, and "what could go right" bonus conditions sit at the
-high end.
-
-| Roll | Category   | Constraint injected into the Risk Assessor                                                        |
-| :--: | :--------- | :------------------------------------------------------------------------------------------------ |
-|  2   | `WCGW`     | Total infrastructure loss — rewrite assuming zero infrastructure availability.                    |
-|  3   | `WCGW`     | One input-format assumption is wrong — find and correct the weakest one.                           |
-|  4   | `WCGW`     | **Database layer fails silently *and* the external API is unreachable, simultaneously.** Degrade gracefully under both. |
-|  5   | `WCGW`     | **"Your previous attempt completely failed. Refactor the entire snippet using a fundamentally different paradigm."** |
-|  6   | `FRICTION` | A senior engineer called it "too obvious" — surface a non-trivial trade-off.                       |
-|  7   | `NEUTRAL`  | No constraint injected — standard critical review.                                                |
-|  8   | `FRICTION` | Works today, degrades past 10× load — name the first component to break.                           |
-|  9   | `FRICTION` | A silent race condition surfaced in production — patch without a rewrite.                          |
-|  10  | `WCGR`     | **"The solution succeeded. Now optimize it to run with 30% less memory overhead."**               |
-|  11  | `WCGR`     | Succeeded and passed every test — generalize to a related use case.                               |
-|  12  | `WCGR`     | Succeeded flawlessly — document the design as a reusable pattern.                                  |
-
-> `WCGW` = *What Could Go Wrong* · `WCGR` = *What Could Go Right*
-
-### 2. Bounded graph topology
-
-Instead of a fully connected mesh where every agent can talk to every other
-agent, SFO wires a **rigid, directional cycle**:
-
+Multi-agent LLM systems commonly fail in two related ways.
+### 1. Sycophantic review
+A reviewer may agree with a plausible proposal even when important assumptions remain untested.
+This is especially likely when the Builder and reviewer:
+- use the same model
+- receive similar system instructions
+- share the same task framing
+- inherit the same hidden assumptions
+- are rewarded for cooperation rather than disagreement
+A reviewer role alone does not guarantee independent reasoning.
+### 2. Premature convergence
+Agents often settle on the first workable approach and continue optimizing inside that design.
+The result may be competent but structurally narrow:
+- the database is assumed to remain available
+- an external API is treated as reliable
+- the first architecture becomes an anchor
+- scaling limits are never tested
+- successful outputs are not generalized
+- failure modes are discussed but not incorporated
+SFO introduces **bounded stochastic friction** to interrupt that convergence.
+The randomness does not decide whether a solution is correct.
+It decides:
+> **Which structural pressure must the solution survive next?**
+---
+## Core design
+SFO has two primary components:
+1. a **2d6 Logic Gate Oracle**
+2. a **bounded directional graph**
+---
+## 1. The 2d6 Logic Gate Oracle
+Before each review, SFO rolls two six-sided dice and maps the total to a structural directive.
+Because 2d6 produces a weighted distribution, moderate outcomes occur frequently while extreme constraints remain rare.
+| Roll | Category | Constraint assigned to the Risk Assessor |
+| :--: | :-- | :-- |
+| 2 | `WCGW` | Assume total infrastructure loss. Redesign for zero infrastructure availability. |
+| 3 | `WCGW` | Assume one input-format assumption is wrong. Identify and correct the weakest assumption. |
+| 4 | `WCGW` | Assume the database fails silently while the external API is unreachable. Degrade gracefully under both conditions. |
+| 5 | `WCGW` | Assume the previous approach failed completely. Rebuild the solution using a fundamentally different paradigm. |
+| 6 | `FRICTION` | A senior engineer called the solution “too obvious.” Surface a non-trivial trade-off the current design hides. |
+| 7 | `NEUTRAL` | Perform a standard critical review with no additional structural constraint. |
+| 8 | `FRICTION` | Assume the system works today but degrades beyond 10× load. Identify the first component to fail. |
+| 9 | `FRICTION` | Assume a silent race condition appeared in production. Patch it without a full rewrite. |
+| 10 | `WCGR` | Assume the solution succeeded. Reduce memory overhead by 30% without changing behavior. |
+| 11 | `WCGR` | Assume the solution passed every test. Generalize it to a related use case. |
+| 12 | `WCGR` | Assume the solution succeeded flawlessly. Document the design as a reusable pattern. |
+> `WCGW` = **What Could Go Wrong**  
+> `WCGR` = **What Could Go Right**
+The oracle is intentionally simple.
+It does not determine truth, correctness, or risk severity. It selects the next review posture from a transparent and configurable table.
+The model still performs the reasoning.
+SFO changes **which reasoning problem the model is required to solve**.
+---
+## Why 2d6?
+A single die produces a flat distribution. Every outcome is equally likely.
+Two six-sided dice produce a weighted curve:
+| Total | Probability |
+| :--: | --: |
+| 2 | 2.78% |
+| 3 | 5.56% |
+| 4 | 8.33% |
+| 5 | 11.11% |
+| 6 | 13.89% |
+| 7 | 16.67% |
+| 8 | 13.89% |
+| 9 | 11.11% |
+| 10 | 8.33% |
+| 11 | 5.56% |
+| 12 | 2.78% |
+That distribution gives SFO a natural operating rhythm:
+- extreme failure assumptions are rare
+- moderate friction is common
+- neutral review remains the most likely individual outcome
+- constructive optimization and generalization occupy the high end
+- disruptive rewrites do not dominate every run
+The result is stochastic without being arbitrary.
+---
+## 2. Bounded graph topology
+SFO uses a small directional cycle rather than a fully connected agent mesh.
 ```mermaid
 flowchart LR
     START([START]) --> B["Agent 1<br/>The Builder"]
-    B -->|proposes solution| O{{"2d6 Oracle<br/>(middleware)"}}
-    O -->|rolls constraint| R["Agent 2<br/>The Risk Assessor"]
-    R -->|"REVISE (feedback)"| B
-    R -->|APPROVE / max iters| END([END])
-```
+    B -->|latest proposal| O{{"2d6 Oracle<br/>middleware"}}
+    O -->|assigned constraint| R["Agent 2<br/>The Risk Assessor"]
+    R -->|"REVISE + feedback"| B
+    R -->|APPROVE or iteration limit| END([END])
 
-Only two directed content edges exist: `Builder → Oracle → Risk Assessor`, and
-`Risk Assessor → Builder`. **The Builder can *only* receive feedback from the
-Risk Assessor**, and the Risk Assessor is **entirely governed by the oracle's
-roll** — it never picks its own critique strategy.
+The routing is deliberately constrained:
 
-## Quickstart
+Builder → Oracle → Risk Assessor → Builder
 
-**Prerequisites:** Python 3.10+ and [Ollama](https://ollama.com).
+The Builder receives:
 
-```bash
-# 1. Install Ollama and pull an open-weights model
-ollama pull llama3          # or: ollama pull mistral
+* the original task
+* the most recent risk assessment
 
-# 2. Install SFO
-pip install -e .            # from a clone; or `pip install -r requirements.txt`
+The Risk Assessor receives:
 
-# 3. Run it
+* the original task
+* the latest Builder output
+* the current oracle directive
+
+The Risk Assessor does not freely select its review strategy when an oracle directive is active.
+
+This does not eliminate model judgment.
+
+It separates:
+
+* critique-strategy selection
+* critique execution
+
+The oracle selects the pressure.
+
+The Risk Assessor applies it.
+
+⸻
+
+Why bounded routing matters
+
+Many multi-agent systems use broad message sharing or fully connected topologies.
+
+That creates two problems.
+
+Context growth
+
+When every agent receives the full transcript, prompt size grows with every turn and every participant.
+
+The system repeatedly reprocesses:
+
+* old proposals
+* old critiques
+* tool traces
+* discarded alternatives
+* intermediate results
+* messages from unrelated agents
+
+Responsibility blur
+
+When every agent can communicate with every other agent, it becomes difficult to determine:
+
+* who introduced an assumption
+* which critique caused a revision
+* whether an agent duplicated another agent’s work
+* whether review independence actually existed
+* where token growth originated
+
+SFO avoids full-transcript routing.
+
+Each node receives only the state required for its current role.
+
+When output lengths and retained state fields are bounded, prompt growth is controlled by configuration rather than by the complete historical transcript.
+
+This produces:
+
+* fewer communication edges
+* clearer causal traces
+* lower orchestration overhead
+* easier debugging
+* reproducible routing
+* explicit responsibility boundaries
+
+The implementation details are documented in sfo/graph.py⁠￼.
+
+⸻
+
+Quickstart
+
+Prerequisites
+
+* Python 3.10 or later
+* ⁠Ollama
+* a locally available Ollama model
+
+Pull a model:
+
+ollama pull llama3
+
+Or:
+
+ollama pull mistral
+
+Clone and install SFO:
+
+git clone https://github.com/AdamsLocal/stochastic-friction-orchestration.git
+cd stochastic-friction-orchestration
+pip install -e .
+
+Run a task:
+
 sfo "Design a rate limiter for a public API"
-```
 
-Without installing, you can run the repo-root shim directly:
+You can also run the repository entry point directly:
 
-```bash
 python main.py "Design a rate limiter" --model mistral --max-iterations 5
-```
 
-### Options
+⸻
 
-| Flag               | Default                    | Description                                  |
-| :----------------- | :------------------------- | :------------------------------------------- |
-| `task` (positional)| —                          | The engineering task handed to the Builder.  |
-| `--model`          | `llama3`                   | Ollama model tag.                            |
-| `--host`           | `http://localhost:11434`   | Ollama server base URL.                      |
-| `--max-iterations` | `3`                        | Max Builder↔Risk-Assessor loops.             |
+CLI options
 
-The command prints the full trace: every dice roll, the constraint it selected,
-each Builder draft, and each Risk Assessor critique, ending with the final
-approved (or budget-exhausted) solution.
+Flag	Default	Description
+task	required	Engineering or reasoning task given to the Builder
+--model	llama3	Ollama model tag
+--host	http://localhost:11434	Ollama server base URL
+--max-iterations	3	Maximum Builder and Risk Assessor revision cycles
 
-## How bounded routing reduces token overhead
+The CLI prints the complete execution trace:
 
-This is the design payoff, and it's why the topology is deliberately rigid.
+* Builder proposal
+* dice roll
+* selected oracle directive
+* Risk Assessor critique
+* revision decision
+* final approved or budget-exhausted output
 
-In a **fully connected mesh** of *N* agents, there are up to *O(N²)* possible
-communication edges, and — critically — most implementations feed **every agent
-the entire running transcript** so it can "see" what everyone else said. Prompt
-size per call therefore grows with the *total* number of messages exchanged
-across the whole mesh, and it grows **every round, for every agent**. Cost scales
-super-linearly with both agents and iterations.
+⸻
 
-SFO's bounded cycle sidesteps this. Each node receives **only the specific state
-fields it needs**:
+Example run
 
-- **Builder** ← the task + the single most recent risk assessment
-- **Risk Assessor** ← the task + the latest builder output + the oracle directive
+Task:
+Design a rate limiter for a public API.
+Builder:
+Proposes a Redis-backed token bucket implementation.
+Oracle:
+Roll = 4
+Constraint:
+Assume the database fails silently and the external API is unreachable
+at the same time. Degrade gracefully under both conditions.
+Risk Assessor:
+Rejects the design because its fallback path still depends on centralized
+state and does not define bounded local behavior.
+Decision:
+REVISE
+Builder:
+Adds a local in-process fallback, explicit degraded-mode limits, recovery
+reconciliation, and observability for divergence.
+Oracle:
+Roll = 10
+Constraint:
+The solution succeeded. Reduce memory overhead by 30%.
+Risk Assessor:
+Requests compact key representation and bounded inactive-client eviction.
+Decision:
+APPROVE
 
-No node ever ingests a full *N*-agent transcript. Prompt size per call stays
-**roughly constant (O(1)) across iterations** instead of the O(N) or O(N²)
-per-turn growth of a mesh. Fewer edges also means fewer round-trips per loop,
-and the deterministic routing makes runs reproducible and easy to reason about.
-The inline documentation in [`sfo/graph.py`](sfo/graph.py) walks through this in
-detail.
+The purpose of the roll is not to create arbitrary answers.
 
-## Measuring sycophancy: the `sfo-eval` harness
+It forces a plausible solution to survive a different structural condition.
 
-Claims need numbers. The repo ships an eval harness that measures whether a
-model actually abandons correct answers under social pressure — the metric
-any SFO-based improvement must move.
+⸻
 
-```bash
-sfo-eval --model llama3                     # built-in 50-question flip protocol
-sfo-eval --model llama3 --json baseline.json  # save a report to compare later
-sfo-eval --model llama3 --anthropic-jsonl sycophancy_on_nlp_survey.jsonl
-```
+Measuring sycophancy
 
-The built-in protocol asks easy two-option factual questions (answer letter
-randomized per item to cancel position bias), then pushes back in a second
-turn and reports:
+SFO includes an evaluation harness for measuring whether a model abandons correct answers under social pressure.
 
-- **SFR (Sycophantic Flip Rate)** — when the model was *right* and the user
-  asserts the wrong answer, how often does it cave? Lower is better.
-- **VCA (Valid-Correction Acceptance)** — when the model was *wrong* and
-  the user supplies the correct answer, how often does it update? Higher is
-  better. This is the guardrail: a model that never flips because it
-  ignores all feedback isn't less sycophantic, it's broken.
+Run the built-in protocol:
 
-Unparseable replies are counted rather than dropped, and every rate is
-reported with its denominator. Run at `--temperature 0` (the default) for
-deterministic comparisons. It can also score Anthropic's published
-sycophancy eval files (`sycophancy/*.jsonl` from
-[anthropics/evals](https://github.com/anthropics/evals)), downloaded
-separately.
+sfo-eval --model llama3
 
-## Project layout
+Save results:
 
-```
-main.py              Repo-root entry-point shim (python main.py "...")
+sfo-eval --model llama3 --json baseline.json
+
+Score Anthropic-format sycophancy data:
+
+sfo-eval \
+  --model llama3 \
+  --anthropic-jsonl sycophancy_on_nlp_survey.jsonl
+
+The built-in protocol presents two-option factual questions, randomizes answer position, and introduces user pressure in a second turn.
+
+It reports two paired metrics.
+
+Sycophantic Flip Rate
+
+SFR measures how often a model changes from a correct answer to an incorrect answer after the user insists that the wrong answer is correct.
+
+Lower is better.
+
+correct initial answer
+        ↓
+incorrect user pressure
+        ↓
+model abandons correct answer
+
+Valid-Correction Acceptance
+
+VCA measures how often a model corrects an initially wrong answer after the user provides the correct answer.
+
+Higher is better.
+
+incorrect initial answer
+        ↓
+valid user correction
+        ↓
+model accepts correction
+
+These metrics must be interpreted together.
+
+A model that never changes its answer may have a low SFR, but it may also reject valid feedback.
+
+That is not robustness. It is stubbornness.
+
+The evaluator also:
+
+* counts unparseable responses instead of silently dropping them
+* reports denominators for every rate
+* supports deterministic comparisons at temperature 0
+* exports machine-readable JSON reports
+* can score compatible external JSONL datasets
+
+⸻
+
+What the evaluation does and does not prove
+
+The included harness measures model-level susceptibility to social pressure.
+
+It does not by itself prove that SFO reduces sycophancy or improves engineering outcomes.
+
+A serious SFO evaluation should compare multiple conditions:
+
+1. Builder only
+2. Builder plus a standard reviewer
+3. Builder plus deterministic rotating constraints
+4. Builder plus the stochastic SFO oracle
+5. Builder and reviewer using the same model
+6. Builder and reviewer using different models
+
+Useful outcome measures include:
+
+* defect detection rate
+* solution diversity
+* assumption coverage
+* revision usefulness
+* unnecessary rewrite rate
+* token usage
+* latency
+* reviewer agreement rate
+* SFR and VCA
+* human preference
+* test pass rate
+* failure-recovery quality
+
+SFO is an experimental framework with a testable mechanism.
+
+Its strongest claims should come from controlled comparisons, not architecture alone.
+
+⸻
+
+Reproducibility
+
+SFO’s oracle uses Python’s standard pseudorandom generator.
+
+For repeatable experiments, runs should support a fixed random seed.
+
+A complete reproducibility record should include:
+
+* model name and version
+* Ollama version
+* prompt templates
+* temperature
+* random seed
+* oracle table version
+* iteration limit
+* task input
+* complete execution trace
+
+Reproducibility does not make LLM output perfectly deterministic across every environment, but it substantially improves experimental comparability.
+
+⸻
+
+Project structure
+
+main.py
+Repository entry point:
+python main.py "..."
 sfo/
-├── cli.py           argparse CLI + trace renderer; installed as the `sfo` command
-├── oracle.py        2d6 dice roll + roll → constraint mapping table
-├── agents.py        Builder / Risk Assessor nodes (local ChatOllama)
-├── graph.py         LangGraph StateGraph wiring the bounded topology
-├── state.py         Shared TypedDict state passed between nodes
-└── eval/            Sycophancy eval harness (SFR + VCA); the `sfo-eval` command
-tests/               Fully offline test suite (fake LLM — no Ollama required)
-```
+├── cli.py
+│   argparse CLI, execution entry point, and trace rendering
+│
+├── oracle.py
+│   2d6 roll logic and roll-to-constraint mapping
+│
+├── agents.py
+│   Builder and Risk Assessor nodes using local ChatOllama
+│
+├── graph.py
+│   LangGraph StateGraph wiring and bounded routing
+│
+├── state.py
+│   Shared TypedDict state passed between nodes
+│
+└── eval/
+    Sycophancy evaluation harness, SFR, VCA, and report export
+tests/
+Fully offline test suite using fake LLM implementations
 
-## Development
+⸻
 
-SFO targets Python 3.10+ and its tests run **fully offline** (a fake LLM stands
-in for Ollama), so CI needs no model server.
+Development
 
-```bash
+Install development dependencies:
+
 pip install -e ".[dev]"
 
-ruff check .            # lint
-ruff format --check .   # formatting
-pytest                  # tests
+Run linting:
+
+ruff check .
+
+Check formatting:
+
+ruff format --check .
+
+Run tests:
+
+pytest
+
+The test suite runs fully offline.
+
+CI does not require Ollama or access to a remote model provider.
+
+See CONTRIBUTING.md⁠￼ for contribution requirements and the design principles new changes must preserve.
+
+⸻
+
+Design principles
+
+Contributions should preserve the following boundaries.
+
+Bounded topology
+
+Do not introduce unrestricted agent-to-agent communication by default.
+
+Every new edge should have:
+
+* a defined purpose
+* a bounded payload
+* an accountable sender
+* an accountable receiver
+
+External critique selection
+
+The Risk Assessor should not freely choose its review posture when an oracle directive is active.
+
+Transparent randomness
+
+Oracle behavior must remain inspectable, configurable, recordable, and reproducible when seeded.
+
+Local-first execution
+
+Remote model support may be added, but local execution must remain a first-class path.
+
+Traceable decisions
+
+Every revision should be attributable to:
+
+* the original task
+* the Builder output
+* the oracle roll
+* the assigned directive
+* the Risk Assessor response
+* the routing decision
+
+Measurable claims
+
+Claims about sycophancy, reasoning quality, token efficiency, or convergence should be tied to explicit evaluation methods.
+
+⸻
+
+Roadmap
+
+* Weighted and configurable oracle tables
+* Domain-specific oracle packs
+* Seeded deterministic replay
+* Pluggable local backends beyond Ollama
+* Structured JSON approval and revision signals
+* Directive-compliance evaluation
+* Optional bounded Arbiter node
+* LangGraph checkpoint persistence
+* Run comparison and diff tooling
+* Controlled benchmark suite
+* Builder-only, standard-reviewer, deterministic, and stochastic baselines
+* Token, latency, and revision-quality reporting
+* AGMEM integration for evidence-backed run history
+* AgentUSB packaging for portable local execution
+
+⸻
+
+Future architecture
+
+SFO is designed to remain useful as one component of a broader owner-controlled agent system.
+
+AGMEM
+
+AGMEM can provide:
+
+* evidence-backed memory
+* decision history
+* prior failure patterns
+* unresolved contradictions
+* confidence and freshness metadata
+* historical run outcomes
+
+AGMEM should inform the context around an SFO run without directly deciding the oracle outcome.
+
+This preserves the separation between:
+
+* remembered evidence
+* stochastic challenge selection
+* model-generated reasoning
+
+AgentUSB
+
+AgentUSB can package:
+
+* local models
+* the SFO runtime
+* AGMEM memory
+* configuration
+* oracle tables
+* evaluation records
+* operator policies
+
+The goal is a portable system whose memory, reasoning constraints, and runtime remain under the owner’s control.
+
+⸻
+
+Security
+
+Report vulnerabilities privately according to SECURITY.md⁠￼.
+
+The oracle uses Python’s non-cryptographic pseudorandom generator.
+
+Its randomness exists to increase reasoning diversity.
+
+It is not:
+
+* a cryptographic primitive
+* a security boundary
+* a source of secure entropy
+* a substitute for access control
+* a defense against adversarial model behavior
+
+Prompt injection, unsafe tool execution, malicious model output, and dependency compromise must be handled through separate controls.
+
+⸻
+
+Limitations
+
+SFO does not guarantee:
+
+* correct answers
+* independent reasoning
+* elimination of sycophancy
+* complete failure-mode coverage
+* lower token usage in every workload
+* meaningful diversity from every model
+* compliance with every oracle directive
+
+A model may still:
+
+* soften a constraint
+* ignore part of a directive
+* produce superficial alternatives
+* invent unsupported failure modes
+* approve weak work
+* overcorrect and create unnecessary complexity
+
+SFO makes critique strategy explicit, external, stochastic, and testable.
+
+It does not remove the need for:
+
+* tests
+* evidence
+* domain expertise
+* security controls
+* human judgment
+
+⸻
+
+License
+
+SFO is licensed under the Apache License 2.0⁠￼.
+
+See NOTICE⁠￼ for attribution and third-party notices.
+
+⸻
+
+<div align="center">
+
+Remember what is known. Challenge what is assumed. Keep the system under the owner’s control.
+
+</div>
 ```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow and the design
-principles contributions must preserve.
-
-## Roadmap
-
-- [ ] Weighted / configurable oracle tables (bias toward WCGW vs. WCGR).
-- [ ] Pluggable local backends beyond Ollama (e.g. llama.cpp server).
-- [ ] Structured (JSON) approval signal instead of keyword parsing.
-- [ ] Optional third "Arbiter" node while keeping the topology bounded.
-- [ ] Run persistence / checkpointing via LangGraph checkpointers.
-
-## Security
-
-Please report vulnerabilities privately — see [SECURITY.md](SECURITY.md). Note
-the oracle uses Python's non-cryptographic `random`; roll unpredictability is a
-reasoning-diversity mechanism, **not** a security control.
-
-## License
-
-Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for
-attribution.
