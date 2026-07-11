@@ -10,6 +10,7 @@
 [![Code style: ruff](https://img.shields.io/badge/style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 [![Local-first: Ollama](https://img.shields.io/badge/LLM-local%20via%20Ollama-2ea44f.svg)](https://ollama.com)
 
+**I do not currently have the cycles to test SFO as thoroughly as it deserves. I would genuinely love to hear what others discover - especially unexpected results, failed assumptions, edge cases, and evidence that challenges the design.**
 </div>
 
 ---
