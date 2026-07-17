@@ -303,6 +303,9 @@ python main.py "Design a rate limiter" --model mistral --max-iterations 5
 | `--model` | `llama3` | Ollama model tag |
 | `--host` | `http://localhost:11434` | Ollama server base URL |
 | `--max-iterations` | `3` | Maximum Builder and Risk Assessor revision cycles |
+| `--seed` | unset | Derive the oracle roll for each iteration from an integer seed |
+| `--replay-trace PATH` | unset | Replay the exact validated dice sequence from a trace |
+| `--trace-json PATH` | unset | Atomically write the oracle sequence and outcome as JSON |
 
 The CLI prints the complete execution trace:
 
@@ -473,7 +476,17 @@ Its strongest claims should come from controlled comparisons, not architecture a
 
 SFO’s oracle uses Python’s standard pseudorandom generator.
 
-For repeatable experiments, runs should support a fixed random seed.
+Seeded oracle execution and exact trace replay are implemented:
+
+```bash
+# Produce a repeatable oracle sequence and save the evidence.
+sfo "Design a rate limiter" --seed 42 --trace-json run.json
+
+# Replay those exact dice for the same task.
+sfo "Design a rate limiter" --replay-trace run.json
+```
+
+The `sfo.oracle-trace/1` file binds the sequence to a SHA-256 digest of the task, validates every die/total/category and the contiguous iteration count, and fails closed if the sequence is exhausted. Replay covers the oracle sequence only. Model output is not claimed deterministic; if model routing consumes a different number of turns, the CLI exits non-zero.
 
 A complete reproducibility record should include:
 
@@ -504,6 +517,9 @@ sfo/
 │
 ├── oracle.py
 │   2d6 roll logic and roll-to-constraint mapping
+│
+├── replay.py
+│   seeded per-iteration RNG, versioned trace validation, and atomic export
 │
 ├── agents.py
 │   Builder and Risk Assessor nodes using local ChatOllama
@@ -605,7 +621,7 @@ Claims about sycophancy, reasoning quality, token efficiency, or convergence sho
 
 - [ ] Weighted and configurable oracle tables
 - [ ] Domain-specific oracle packs
-- [ ] Seeded deterministic replay
+- [x] Seeded deterministic replay
 - [ ] Pluggable local backends beyond Ollama
 - [ ] Structured JSON approval and revision signals
 - [ ] Directive-compliance evaluation
