@@ -27,6 +27,8 @@ def test_replay_uses_exact_dice_and_fails_when_exhausted():
     assert oracle_for_turn(iteration=1, replay_dice=dice)["total"] == 12
     with pytest.raises(ReplayTraceError, match="exhausted"):
         oracle_for_turn(iteration=2, replay_dice=dice)
+    with pytest.raises(ReplayTraceError, match="non-negative integer"):
+        oracle_for_turn(iteration=-1, replay_dice=dice)
 
 
 def test_trace_round_trip_and_task_binding(tmp_path):
