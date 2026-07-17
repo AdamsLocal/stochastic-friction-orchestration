@@ -36,6 +36,8 @@ def oracle_for_turn(
     seed: int | None = None,
     replay_dice: list[tuple[int, int]] | None = None,
 ) -> dict:
+    if type(iteration) is not int or iteration < 0:
+        raise ReplayTraceError("oracle iteration must be a non-negative integer")
     if replay_dice is not None:
         if iteration >= len(replay_dice):
             raise ReplayTraceError(f"oracle replay exhausted before iteration {iteration}")
@@ -114,4 +116,3 @@ def load_replay_trace(path: str | Path, task: str) -> tuple[list[tuple[int, int]
     if not isinstance(outcome, dict) or outcome.get("iterations") != len(dice):
         raise ReplayTraceError("trace outcome iteration count does not match oracle turns")
     return dice, len(dice)
-
