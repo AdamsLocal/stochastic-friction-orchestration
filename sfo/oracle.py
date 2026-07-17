@@ -1,25 +1,13 @@
-"""
-Core Component 1: The 2d6 Logic Gate Oracle.
-
-A middleware layer that interrupts the standard agent reasoning loop by
-rolling two six-sided dice and mapping the result to a structural semantic
-constraint. The constraint is injected into Agent 2's (The Risk Assessor)
-system prompt, forcing that turn's critique posture to come from chance
-rather than from the model's own (often sycophantic) judgment.
-"""
+"""Transparent 2d6 oracle with injectable randomness."""
 
 import random
+from typing import Protocol
 
-WCGW = "WCGW"  # What Could Go Wrong
-WCGR = "WCGR"  # What Could Go Right
+WCGW = "WCGW"
+WCGR = "WCGR"
 FRICTION = "FRICTION"
 NEUTRAL = "NEUTRAL"
 
-# 2d6 totals are not uniformly distributed (2 and 12 are rare, 7 is the
-# most common), so this table doubles as a difficulty curve: harsh WCGW
-# constraints sit at the low end, the guaranteed-failure directive (5) and
-# guaranteed-success directive (10) are the two anchors called out in the
-# spec, and 7 -- the most probable roll -- deliberately injects nothing.
 ORACLE_TABLE = {
     2: (
         WCGW,
@@ -89,27 +77,32 @@ ORACLE_TABLE = {
 }
 
 
-def roll_2d6() -> tuple[int, int, int]:
-    """Roll two six-sided dice and return (die1, die2, total)."""
-    die1 = random.randint(1, 6)
-    die2 = random.randint(1, 6)
+class RandomSource(Protocol):
+    def randint(self, a: int, b: int) -> int: ...
+
+
+def roll_2d6(rng: RandomSource | None = None) -> tuple[int, int, int]:
+    """Roll two dice from an explicit source, or the process RNG by default."""
+    source = rng or random
+    die1 = source.randint(1, 6)
+    die2 = source.randint(1, 6)
     return die1, die2, die1 + die2
 
 
 def get_oracle_directive(total: int) -> tuple[str, str]:
-    """Map a 2d6 total (2-12) to (category, directive_text)."""
     if total not in ORACLE_TABLE:
         raise ValueError(f"2d6 total must be in 2-12, got {total}")
     return ORACLE_TABLE[total]
 
 
-def roll_oracle() -> dict:
-    """Roll the oracle and return the full result payload for this turn."""
-    die1, die2, total = roll_2d6()
+def oracle_from_dice(dice: tuple[int, int]) -> dict:
+    if len(dice) != 2 or any(type(die) is not int or not 1 <= die <= 6 for die in dice):
+        raise ValueError("oracle dice must contain exactly two integers in 1-6")
+    total = dice[0] + dice[1]
     category, directive = get_oracle_directive(total)
-    return {
-        "dice": (die1, die2),
-        "total": total,
-        "category": category,
-        "directive": directive,
-    }
+    return {"dice": dice, "total": total, "category": category, "directive": directive}
+
+
+def roll_oracle(rng: RandomSource | None = None) -> dict:
+    die1, die2, _ = roll_2d6(rng)
+    return oracle_from_dice((die1, die2))

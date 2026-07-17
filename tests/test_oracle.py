@@ -76,9 +76,7 @@ def test_roll_oracle_payload_shape():
     assert (result["category"], result["directive"]) == ORACLE_TABLE[result["total"]]
 
 
-def test_roll_oracle_is_seedable_for_reproducibility():
-    random.seed(42)
-    first = roll_oracle()
-    random.seed(42)
-    second = roll_oracle()
+def test_roll_oracle_accepts_an_explicit_rng():
+    first = roll_oracle(random.Random(42))
+    second = roll_oracle(random.Random(42))
     assert first == second
