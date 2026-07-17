@@ -1,28 +1,15 @@
-"""
-Agent node implementations for the SFO graph.
-
-Agent 1 (The Builder) proposes and revises a solution to the task.
-Agent 2 (The Risk Assessor) is entirely governed by the 2d6 Oracle: its
-system prompt is built *only* from the directive rolled for this turn, so
-its critique posture is never chosen by the model itself.
-
-Both agents run against a local Ollama model to keep task context off
-third-party inference servers.
-"""
+"""Builder, deterministic oracle, and Risk Assessor nodes."""
 
 import os
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
 
-from .oracle import roll_oracle
+from .replay import oracle_for_turn
 from .state import SFOState
 
 
 def _get_llm(temperature: float) -> ChatOllama:
-    """Build a local Ollama chat model. Read env vars at call time (not at
-    import time) so a CLI override of --model/--host applies even though
-    this module is imported before argparse runs."""
     model = os.environ.get("SFO_OLLAMA_MODEL", "llama3")
     host = os.environ.get("SFO_OLLAMA_HOST", "http://localhost:11434")
     return ChatOllama(model=model, base_url=host, temperature=temperature)
@@ -45,15 +32,7 @@ RISK_ASSESSOR_HEADER = (
 
 
 def builder_node(state: SFOState) -> dict:
-    """Agent 1 produces or revises a solution.
-
-    The only inbound content edge this node has is the feedback edge from
-    Agent 2 (wired in graph.py) -- it never talks to the oracle directly
-    and never receives a full multi-agent transcript, only the single
-    most recent risk assessment.
-    """
     llm = _get_llm(temperature=0.7)
-
     messages = [SystemMessage(content=BUILDER_SYSTEM_PROMPT)]
     if state.get("risk_assessment"):
         messages.append(
@@ -68,24 +47,25 @@ def builder_node(state: SFOState) -> dict:
         )
     else:
         messages.append(HumanMessage(content=state["task"]))
-
     output = llm.invoke(messages).content
-
     history = state.get("history", [])
     history.append({"role": "builder", "iteration": state.get("iteration", 0), "content": output})
     return {"builder_output": output, "history": history}
 
 
 def oracle_node(state: SFOState) -> dict:
-    """Middleware node: rolls the 2d6 oracle and stores the directive that
-    will exclusively govern Agent 2 this turn."""
-    result = roll_oracle()
-
+    iteration = state.get("iteration", 0)
+    replay_dice = state.get("oracle_replay_dice", []) if state.get("oracle_replay") else None
+    result = oracle_for_turn(
+        iteration=iteration,
+        seed=state.get("oracle_seed"),
+        replay_dice=replay_dice,
+    )
     history = state.get("history", [])
     history.append(
         {
             "role": "oracle",
-            "iteration": state.get("iteration", 0),
+            "iteration": iteration,
             "dice": result["dice"],
             "total": result["total"],
             "category": result["category"],
@@ -102,17 +82,12 @@ def oracle_node(state: SFOState) -> dict:
 
 
 def risk_assessor_node(state: SFOState) -> dict:
-    """Agent 2 critiques Agent 1's output. Its system prompt is built
-    entirely from the oracle's directive -- it has no independent say in
-    what to look for this turn."""
     llm = _get_llm(temperature=0.9)
-
     system_prompt = (
         f"{RISK_ASSESSOR_HEADER}\n\n"
         f"ORACLE DIRECTIVE ({state['directive_category']}, roll={state['oracle_roll']}):\n"
         f"{state['directive']}"
     )
-
     messages = [
         SystemMessage(content=system_prompt),
         HumanMessage(
@@ -125,10 +100,8 @@ def risk_assessor_node(state: SFOState) -> dict:
             )
         ),
     ]
-
     assessment = llm.invoke(messages).content
     approved = "APPROVE" in assessment.upper() and "REVISE" not in assessment.upper()
-
     history = state.get("history", [])
     history.append(
         {"role": "risk_assessor", "iteration": state.get("iteration", 0), "content": assessment}
