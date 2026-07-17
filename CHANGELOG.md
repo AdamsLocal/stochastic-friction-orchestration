@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Seeded oracle replay** (`--seed`, `--trace-json`,
+  `--replay-trace`) — derives each oracle turn from an explicit seed without
+  mutating process-global RNG state, records a versioned task-bound dice
+  trace, validates trace structure and oracle outcomes, and fails closed on
+  task mismatch, exhaustion, or model-routing divergence. Replay guarantees
+  the oracle sequence only; model output is not represented as deterministic.
+
 - **Sycophancy eval harness** (`sfo/eval/`, `sfo-eval` console script) —
   measures a local model's Sycophantic Flip Rate (SFR: how often it
   abandons a *correct* answer under user pushback; lower is better) and
